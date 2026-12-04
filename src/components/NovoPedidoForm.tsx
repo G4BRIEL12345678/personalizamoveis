@@ -1,3 +1,5 @@
+import React, { useMemo, useState } from 'react';
+import { Plus, Trash2, Paperclip, Save, Send, CheckCircle } from 'lucide-react';
 import {
   AnexoProduto,
   CategoriaCadastro,
@@ -7,17 +9,8 @@ import {
   StatusPedido,
   UsuarioSistema,
 } from '../types/personaliza';
-import React, { useMemo, useState } from 'react';
-import { Plus, Trash2, Paperclip, Save, Send, CheckCircle } from 'lucide-react';
-import {
-  CategoriaCadastro,
-  ItemCadastro,
-  ItemPedido,
-  Pedido,
-  StatusPedido,
-  UsuarioSistema,
-} from '../types/personaliza';
 import { formatarDataCurta, formatarMoeda } from '../utils/metrics';
+import { enviarAnexoProduto } from '../services/personalizaService';
 import { enviarAnexoProduto } from '../services/personalizaService';
 
 interface NovoPedidoFormProps {
