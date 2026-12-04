@@ -148,4 +148,68 @@ export function CadastrosPanel({
               className="inline-flex items-center justify-center gap-2 bg-[#4E342E] hover:bg-[#3E2723] text-white text-sm font-medium px-4 py-2 rounded-lg transition disabled:opacity-50"
             >
               <Plus className="w-4 h-4" />
-              {salv
+              {salvando ? 'Salvando...' : 'Adicionar'}
+            </button>
+          </form>
+        )}
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm text-left">
+            <thead className="bg-[#FAF7F4] text-[#5D4037] border-b border-[#E5DDD5] text-xs uppercase">
+              <tr>
+                <th className="py-2.5 px-3">Nome</th>
+                {configAba.temContato && <th className="py-2.5 px-3">Telefone</th>}
+                {configAba.temContato && <th className="py-2.5 px-3">E-mail</th>}
+                <th className="py-2.5 px-3">Situação</th>
+                {podeEditar && <th className="py-2.5 px-3 text-right">Ação</th>}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#EFE9E1]">
+              {itens.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="py-6 text-center text-[#8D6E63]">
+                    Nenhum registro cadastrado nesta categoria.
+                  </td>
+                </tr>
+              ) : (
+                itens.map((it) => (
+                  <tr key={it.id} className="hover:bg-[#FCFBF9]">
+                    <td className="py-2.5 px-3 font-medium text-[#3E2723]">{it.nome}</td>
+                    {configAba.temContato && (
+                      <td className="py-2.5 px-3 text-[#5D4037]">{it.telefone || '—'}</td>
+                    )}
+                    {configAba.temContato && (
+                      <td className="py-2.5 px-3 text-[#5D4037]">{it.email || '—'}</td>
+                    )}
+                    <td className="py-2.5 px-3">
+                      {it.ativo ? (
+                        <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Ativo
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-xs font-medium text-stone-600 bg-stone-100 px-2 py-0.5 rounded-full">
+                          <XCircle className="w-3.5 h-3.5" /> Inativo
+                        </span>
+                      )}
+                    </td>
+                    {podeEditar && (
+                      <td className="py-2.5 px-3 text-right">
+                        <button
+                          type="button"
+                          onClick={() => handleAlternarStatus(it.id)}
+                          className="text-xs font-medium text-[#4E342E] hover:underline"
+                        >
+                          {it.ativo ? 'Inativar' : 'Reativar'}
+                        </button>
+                      </td>
+                    )}
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
