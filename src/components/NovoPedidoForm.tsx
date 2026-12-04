@@ -11,7 +11,6 @@ import {
 } from '../types/personaliza';
 import { formatarDataCurta, formatarMoeda } from '../utils/metrics';
 import { enviarAnexoProduto } from '../services/personalizaService';
-import { enviarAnexoProduto } from '../services/personalizaService';
 
 interface NovoPedidoFormProps {
   cadastros: Record<CategoriaCadastro, ItemCadastro[]>;
