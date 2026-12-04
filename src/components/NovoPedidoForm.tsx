@@ -55,7 +55,6 @@ export function NovoPedidoForm({
   const [salvando, setSalvando] = useState(false);
   const [erroValidacao, setErroValidacao] = useState<string | null>(null);
 
-  // Etapa 1 — Venda
   const [dataVenda, setDataVenda] = useState(new Date().toISOString().slice(0, 10));
   const [cliente, setCliente] = useState('');
   const [telefone, setTelefone] = useState('');
@@ -65,10 +64,8 @@ export function NovoPedidoForm({
   const [observacoesVenda, setObservacoesVenda] = useState('');
   const [modoTeste, setModoTeste] = useState(false);
 
-  // Etapa 2 — Produtos
   const [itens, setItens] = useState<ItemPedido[]>([criarItemVazio()]);
 
-  // Etapa 3 — Entrega
   const [prazoSolicitado, setPrazoSolicitado] = useState('');
   const [tipoEntrega, setTipoEntrega] = useState('');
   const [montagem, setMontagem] = useState('');
@@ -226,7 +223,6 @@ export function NovoPedidoForm({
         </span>
       </div>
 
-      {/* Barra das 4 etapas */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         {[
           { num: 1, label: '1. Venda' },
@@ -255,7 +251,6 @@ export function NovoPedidoForm({
         </div>
       )}
 
-      {/* ETAPA 1 — VENDA */}
       {etapa === 1 && (
         <div className="bg-white rounded-xl border border-[#E5DDD5] p-6 space-y-5">
           <div>
@@ -420,7 +415,6 @@ export function NovoPedidoForm({
         </div>
       )}
 
-      {/* ETAPA 2 — PRODUTOS */}
       {etapa === 2 && (
         <div className="space-y-4">
           {itens.map((item, idx) => (
@@ -752,7 +746,6 @@ export function NovoPedidoForm({
         </div>
       )}
 
-      {/* ETAPA 3 — ENTREGA */}
       {etapa === 3 && (
         <div className="bg-white rounded-xl border border-[#E5DDD5] p-6 space-y-5">
           <div>
@@ -771,4 +764,178 @@ export function NovoPedidoForm({
                 type="date"
                 value={prazoSolicitado}
                 onChange={(e) => setPrazoSolicitado(e.target.value)}
-                className="w-full rounded-lg border border-[#D7CCC8] px
+                className="w-full rounded-lg border border-[#D7CCC8] px-3 py-2 text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#5D4037] mb-1">
+                Tipo de entrega
+              </label>
+              <select
+                value={tipoEntrega}
+                onChange={(e) => setTipoEntrega(e.target.value)}
+                className="w-full rounded-lg border border-[#D7CCC8] px-3 py-2 text-sm bg-white"
+              >
+                <option value="">Selecione</option>
+                {ativos('formasEntrega').map((f) => (
+                  <option key={f.id} value={f.nome}>
+                    {f.nome}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#5D4037] mb-1">Montagem</label>
+              <select
+                value={montagem}
+                onChange={(e) => setMontagem(e.target.value)}
+                className="w-full rounded-lg border border-[#D7CCC8] px-3 py-2 text-sm bg-white"
+              >
+                <option value="">Selecione</option>
+                {ativos('tiposMontagem').map((m) => (
+                  <option key={m.id} value={m.nome}>
+                    {m.nome}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#5D4037] mb-1">
+                Endereço de entrega
+              </label>
+              <input
+                type="text"
+                value={enderecoEntrega}
+                onChange={(e) => setEnderecoEntrega(e.target.value)}
+                placeholder="Rua, número, bairro, cidade"
+                className="w-full rounded-lg border border-[#D7CCC8] px-3 py-2 text-sm"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-[#5D4037] mb-1">
+              Observações gerais de entrega
+            </label>
+            <textarea
+              rows={2}
+              value={observacoesEntrega}
+              onChange={(e) => setObservacoesEntrega(e.target.value)}
+              className="w-full rounded-lg border border-[#D7CCC8] px-3 py-2 text-sm"
+            />
+          </div>
+
+          <label className="inline-flex items-center gap-2 text-sm text-[#5D4037] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={clienteAprovouEspecificacoes}
+              onChange={(e) => setClienteAprovouEspecificacoes(e.target.checked)}
+              className="rounded accent-[#4E342E]"
+            />
+            Cliente aprovou as especificações apresentadas
+          </label>
+
+          <div className="flex gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => setEtapa(2)}
+              className="px-4 py-2 rounded-lg border border-[#D7CCC8] text-sm text-[#5D4037]"
+            >
+              Voltar
+            </button>
+            <button
+              type="button"
+              onClick={() => setEtapa(4)}
+              className="px-5 py-2 rounded-lg bg-[#4E342E] hover:bg-[#3E2723] text-white text-sm font-medium"
+            >
+              Revisar pedido
+            </button>
+          </div>
+        </div>
+      )}
+
+      {etapa === 4 && (
+        <div className="bg-white rounded-xl border border-[#E5DDD5] p-6 space-y-5">
+          <div>
+            <h2 className="text-lg font-bold text-[#3E2723]">4. Revisão e envio</h2>
+            <p className="text-xs text-[#795548]">
+              Confira os dados antes de registrar ou enviar diretamente para análise técnica.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-sm bg-[#FAF7F4] p-4 rounded-xl border border-[#EFE9E1]">
+            <div>
+              <span className="text-xs text-[#8D6E63] block">Cliente</span>
+              <span className="font-medium">{cliente || 'Não informado'}</span>
+            </div>
+            <div>
+              <span className="text-xs text-[#8D6E63] block">Vendedor / Canal</span>
+              <span className="font-medium">
+                {vendedor || '—'} • {canalVenda || '—'}
+              </span>
+            </div>
+            <div>
+              <span className="text-xs text-[#8D6E63] block">Valor vendido</span>
+              <span className="font-bold text-[#3E2723]">
+                {formatarMoeda(valorTotalVendido > 0 ? valorTotalVendido : somaItens)}
+              </span>
+            </div>
+            <div>
+              <span className="text-xs text-[#8D6E63] block">Prazo solicitado</span>
+              <span className="font-medium">{formatarDataCurta(prazoSolicitado)}</span>
+            </div>
+            <div>
+              <span className="text-xs text-[#8D6E63] block">Entrega / Montagem</span>
+              <span className="font-medium">
+                {tipoEntrega || '—'} • {montagem || '—'}
+              </span>
+            </div>
+            <div>
+              <span className="text-xs text-[#8D6E63] block">Total de itens</span>
+              <span className="font-medium">
+                {itens.length} produto(s) • {quantidadeTotal} unidade(s)
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => setEtapa(3)}
+              className="px-4 py-2 rounded-lg border border-[#D7CCC8] text-sm text-[#5D4037]"
+            >
+              Voltar
+            </button>
+            <button
+              type="button"
+              disabled={salvando}
+              onClick={() => finalizar('Rascunho')}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-[#D7CCC8] text-sm text-[#4E342E] hover:bg-[#FAF7F4]"
+            >
+              <Save className="w-4 h-4" /> Salvar rascunho
+            </button>
+            <button
+              type="button"
+              disabled={salvando}
+              onClick={() => finalizar('Registrado')}
+              className="inline-flex items-center gap-2 px-5 py-2 rounded-lg bg-[#4E342E] hover:bg-[#3E2723] text-white text-sm font-medium"
+            >
+              <CheckCircle className="w-4 h-4" /> Registrar pedido
+            </button>
+            <button
+              type="button"
+              disabled={salvando}
+              onClick={() => finalizar('Em análise técnica')}
+              className="inline-flex items-center gap-2 px-5 py-2 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-sm font-medium"
+            >
+              <Send className="w-4 h-4" /> Enviar para análise técnica
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
