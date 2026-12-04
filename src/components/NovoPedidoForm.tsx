@@ -1,3 +1,12 @@
+import {
+  AnexoProduto,
+  CategoriaCadastro,
+  ItemCadastro,
+  ItemPedido,
+  Pedido,
+  StatusPedido,
+  UsuarioSistema,
+} from '../types/personaliza';
 import React, { useMemo, useState } from 'react';
 import { Plus, Trash2, Paperclip, Save, Send, CheckCircle } from 'lucide-react';
 import {
@@ -97,7 +106,7 @@ export function NovoPedidoForm({
   async function handleAnexarArquivos(itemId: string, files: FileList | null) {
     if (!files || files.length === 0) return;
     const selecionados = Array.from(files).slice(0, 5);
-    const novosAnexos = [];
+    const novosAnexos: AnexoProduto[] = [];
     for (const file of selecionados) {
       if (file.size > 5 * 1024 * 1024) continue;
       const anexo = await enviarAnexoProduto(`rascunho-${Date.now()}`, file);
