@@ -116,8 +116,7 @@ export default function App() {
     const unsubCad = observarCadastrosAuxiliares((mapa) => {
       setCadastros((prev) => ({ ...prev, ...mapa }));
     });
-   
-const unsubUsers = usuarioAtual.permissoes?.gerenciarUsuarios
+    const unsubUsers = usuarioAtual.permissoes?.gerenciarUsuarios
       ? observarUsuarios((lista) => {
           const normalizados = lista.map(garantirPermissoes);
           const mesclados = SLOTS_INICIAIS_USUARIOS.map((slot) => {
@@ -147,6 +146,7 @@ const unsubUsers = usuarioAtual.permissoes?.gerenciarUsuarios
           setUsuarios(mesclados);
         })
       : () => {};
+
     return () => {
       unsubPedidos();
       unsubMov();
