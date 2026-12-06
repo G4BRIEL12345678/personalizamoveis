@@ -116,11 +116,7 @@ export default function App() {
     const unsubCad = observarCadastrosAuxiliares((mapa) => {
       setCadastros((prev) => ({ ...prev, ...mapa }));
     });
-    const unsubUsers = usuarioAtual.permissoes?.gerenciarUsuarios
-      ? observarUsuarios((lista) => {
-          if (lista.length > 0) setUsuarios(lista.map(garantirPermissoes));
-        })
-      : () => {};
+   
 const unsubUsers = usuarioAtual.permissoes?.gerenciarUsuarios
       ? observarUsuarios((lista) => {
           const normalizados = lista.map(garantirPermissoes);
