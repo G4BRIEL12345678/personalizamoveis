@@ -1,4 +1,3 @@
-import { PERMISSOES_ADMIN } from '../data/demoData';
 import {
   addDoc,
   collection,
@@ -17,6 +16,12 @@ import {
   signOut,
 } from 'firebase/auth';
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
+import {
+  PERMISSOES_ADMIN,
+  PERMISSOES_ANALISE,
+  PERMISSOES_COMERCIAL,
+  PERMISSOES_OPERACIONAL,
+} from '../data/demoData';
 import { auth, db, googleProvider, isFirebaseConfigured, storage } from '../lib/firebase';
 import {
   AnexoProduto,
@@ -28,12 +33,36 @@ import {
   UsuarioSistema,
 } from '../types/personaliza';
 
+function obterPermissoesPorPerfil(perfil?: string): UsuarioSistema['permissoes'] {
+  const normalizado = String(perfil || '').trim().toUpperCase();
+  if (normalizado === 'ADMIN') return { ...PERMISSOES_ADMIN };
+  if (normalizado === 'OPERACIONAL') return { ...PERMISSOES_OPERACIONAL };
+  if (normalizado === 'ANALISE_TECNICA') return { ...PERMISSOES_ANALISE };
+  return { ...PERMISSOES_COMERCIAL };
+}
+
+function normalizarUsuario(dados: UsuarioSistema, emailChave: string): UsuarioSistema {
+  const email = emailChave.trim().toLowerCase();
+  const temPermissoesValidas =
+    dados.permissoes && typeof dados.permissoes.pedidos === 'boolean';
+
+  return {
+    ...dados,
+    email,
+    permissoes: temPermissoesValidas
+      ? dados.permissoes
+      : obterPermissoesPorPerfil(dados.perfil),
+  };
+}
+
+// --- Autenticação ---
+
 export async function autenticarComGoogle(): Promise<string> {
   if (!isFirebaseConfigured || !auth || !googleProvider) {
     throw new Error('Firebase não configurado. Use o Modo Demonstração ou configure o .env.');
   }
   const cred = await signInWithPopup(auth, googleProvider);
-  const email = cred.user.email?.toLowerCase();
+  const email = cred.user.email?.trim().toLowerCase();
   if (!email) throw new Error('Conta Google sem e-mail válido.');
   return email;
 }
@@ -43,7 +72,7 @@ export async function autenticarComEmailSenha(email: string, senha: string): Pro
     throw new Error('Firebase não configurado.');
   }
   const cred = await signInWithEmailAndPassword(auth, email.trim(), senha);
-  const userEmail = cred.user.email?.toLowerCase();
+  const userEmail = cred.user.email?.trim().toLowerCase();
   if (!userEmail) throw new Error('E-mail inválido.');
   return userEmail;
 }
@@ -54,68 +83,71 @@ export async function encerrarSessaoFirebase(): Promise<void> {
   }
 }
 
+// --- Usuários ---
+
 export async function buscarUsuarioAutorizado(email: string): Promise<UsuarioSistema | null> {
   if (!db) return null;
   const emailNormalizado = email.trim().toLowerCase();
   const snap = await getDoc(doc(db, 'usuarios', emailNormalizado));
   if (!snap.exists()) return null;
+
   const dados = snap.data() as UsuarioSistema;
   if (!dados.ativo) return null;
-  return {
-    ...dados,
-    email: emailNormalizado,
-    permissoes:
-      dados.permissoes ||
-      (dados.perfil === 'ADMIN' ? PERMISSOES_ADMIN : ({} as UsuarioSistema['permissoes'])),
-  };
+
+  return normalizarUsuario(dados, emailNormalizado);
 }
 
 export function observarUsuarios(callback: (lista: UsuarioSistema[]) => void) {
   if (!db) return () => {};
-  return onSnapshot(collection(db, 'usuarios'), (snap) => {
-    const lista = snap.docs.map((d) => {
-      const dados = d.data() as UsuarioSistema;
-      return {
-        ...dados,
-        email: d.id,
-        permissoes:
-          dados.permissoes ||
-          (dados.perfil === 'ADMIN' ? PERMISSOES_ADMIN : ({} as UsuarioSistema['permissoes'])),
-      };
-    });
-    callback(lista);
-  });
+  return onSnapshot(
+    collection(db, 'usuarios'),
+    (snap) => {
+      const lista = snap.docs.map((d) =>
+        normalizarUsuario(d.data() as UsuarioSistema, d.id)
+      );
+      callback(lista);
+    },
+    (err) => console.error('Erro ao observar usuários:', err)
+  );
 }
 
 export async function salvarUsuarioAutorizado(usuario: UsuarioSistema): Promise<void> {
   if (!db) return;
   const chave = usuario.email.trim().toLowerCase();
   if (!chave) throw new Error('Informe um endereço Gmail válido.');
+
+  const usuarioSeguro = normalizarUsuario(usuario, chave);
   await setDoc(
     doc(db, 'usuarios', chave),
     {
-      ...usuario,
-      email: chave,
+      ...usuarioSeguro,
       atualizadoEm: serverTimestamp(),
     },
     { merge: true }
   );
 }
 
+// --- Pedidos ---
+
 export function observarPedidos(callback: (lista: Pedido[]) => void) {
   if (!db) return () => {};
   const q = query(collection(db, 'pedidos'), orderBy('criadoEm', 'desc'));
-  return onSnapshot(q, (snap) => {
-    const lista = snap.docs.map((d) => ({
-      ...(d.data() as Pedido),
-      id: d.id,
-    }));
-    callback(lista);
-  });
+  return onSnapshot(
+    q,
+    (snap) => {
+      const lista = snap.docs.map((d) => ({
+        ...(d.data() as Pedido),
+        id: d.id,
+      }));
+      callback(lista);
+    },
+    (err) => console.error('Erro ao observar pedidos:', err)
+  );
 }
 
 export async function salvarPedidoFirebase(pedido: Pedido): Promise<string> {
   if (!db) return pedido.id;
+
   if (pedido.id && !pedido.id.startsWith('temp-')) {
     await setDoc(
       doc(db, 'pedidos', pedido.id),
@@ -124,6 +156,7 @@ export async function salvarPedidoFirebase(pedido: Pedido): Promise<string> {
     );
     return pedido.id;
   }
+
   const refDoc = await addDoc(collection(db, 'pedidos'), {
     ...pedido,
     criadoEmServidor: serverTimestamp(),
@@ -131,6 +164,8 @@ export async function salvarPedidoFirebase(pedido: Pedido): Promise<string> {
   });
   return refDoc.id;
 }
+
+// --- Movimentações ---
 
 export async function registrarMovimentacaoFirebase(
   mov: Omit<HistoricoMovimentacao, 'id'>
@@ -145,14 +180,20 @@ export async function registrarMovimentacaoFirebase(
 export function observarMovimentacoes(callback: (lista: HistoricoMovimentacao[]) => void) {
   if (!db) return () => {};
   const q = query(collection(db, 'movimentacoes'), orderBy('dataHora', 'desc'));
-  return onSnapshot(q, (snap) => {
-    const lista = snap.docs.map((d) => ({
-      ...(d.data() as HistoricoMovimentacao),
-      id: d.id,
-    }));
-    callback(lista);
-  });
+  return onSnapshot(
+    q,
+    (snap) => {
+      const lista = snap.docs.map((d) => ({
+        ...(d.data() as HistoricoMovimentacao),
+        id: d.id,
+      }));
+      callback(lista);
+    },
+    (err) => console.error('Erro ao observar movimentações:', err)
+  );
 }
+
+// --- Cadastros Auxiliares ---
 
 export async function salvarCadastroAuxiliar(
   categoria: CategoriaCadastro,
@@ -169,17 +210,23 @@ export function observarCadastrosAuxiliares(
   callback: (mapa: Partial<Record<CategoriaCadastro, ItemCadastro[]>>) => void
 ) {
   if (!db) return () => {};
-  return onSnapshot(collection(db, 'cadastros'), (snap) => {
-    const resultado: Partial<Record<CategoriaCadastro, ItemCadastro[]>> = {};
-    snap.docs.forEach((d) => {
-      const data = d.data() as { itens?: ItemCadastro[] };
-      if (data.itens) {
-        resultado[d.id as CategoriaCadastro] = data.itens;
-      }
-    });
-    callback(resultado);
-  });
+  return onSnapshot(
+    collection(db, 'cadastros'),
+    (snap) => {
+      const resultado: Partial<Record<CategoriaCadastro, ItemCadastro[]>> = {};
+      snap.docs.forEach((d) => {
+        const data = d.data() as { itens?: ItemCadastro[] };
+        if (data.itens) {
+          resultado[d.id as CategoriaCadastro] = data.itens;
+        }
+      });
+      callback(resultado);
+    },
+    (err) => console.error('Erro ao observar cadastros:', err)
+  );
 }
+
+// --- Notificações ---
 
 export async function criarNotificacaoFirebase(
   notif: Omit<NotificacaoSistema, 'id'>
@@ -196,6 +243,8 @@ export async function marcarNotificacaoLidaFirebase(id: string): Promise<void> {
   await updateDoc(doc(db, 'notificacoes', id), { lida: true });
 }
 
+// --- Storage (Anexos) ---
+
 export async function enviarAnexoProduto(
   pedidoId: string,
   arquivo: File
@@ -208,10 +257,12 @@ export async function enviarAnexoProduto(
       tamanho: arquivo.size,
     };
   }
+
   const caminho = `pedidos/${pedidoId}/${Date.now()}_${arquivo.name}`;
   const storageRef = ref(storage, caminho);
   await uploadBytes(storageRef, arquivo);
   const url = await getDownloadURL(storageRef);
+
   return {
     nome: arquivo.name,
     url,
