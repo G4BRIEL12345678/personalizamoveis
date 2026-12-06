@@ -121,7 +121,36 @@ export default function App() {
           if (lista.length > 0) setUsuarios(lista.map(garantirPermissoes));
         })
       : () => {};
+const unsubUsers = usuarioAtual.permissoes?.gerenciarUsuarios
+      ? observarUsuarios((lista) => {
+          const normalizados = lista.map(garantirPermissoes);
+          const mesclados = SLOTS_INICIAIS_USUARIOS.map((slot) => {
+            const encontrado = normalizados.find(
+              (u) =>
+                u.id === slot.id ||
+                (slot.email && u.email === slot.email.toLowerCase()) ||
+                (slot.perfil === 'ADMIN' && u.perfil === 'ADMIN')
+            );
+            return encontrado ? { ...slot, ...encontrado, id: slot.id } : slot;
+          });
 
+          normalizados.forEach((u) => {
+            const jaExiste = mesclados.some(
+              (m) => m.email && m.email.toLowerCase() === u.email.toLowerCase()
+            );
+            if (!jaExiste) {
+              const idxVazio = mesclados.findIndex((m) => !m.email);
+              if (idxVazio !== -1) {
+                mesclados[idxVazio] = { ...mesclados[idxVazio], ...u, id: mesclados[idxVazio].id };
+              } else {
+                mesclados.push(u);
+              }
+            }
+          });
+
+          setUsuarios(mesclados);
+        })
+      : () => {};
     return () => {
       unsubPedidos();
       unsubMov();
