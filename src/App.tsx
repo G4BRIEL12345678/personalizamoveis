@@ -13,7 +13,373 @@ import {
   X,
 } from 'lucide-react';
 import {
+  CategoriaCadastro,import React, { useEffect, useState } from 'react';
+import {
+  ClipboardList,
+  PlusCircle,
+  BarChart3,
+  TrendingUp,
+  FolderKanban,
+  Shield,
+  FileSpreadsheet,
+  Bell,
+  LogOut,
+  Menu,
+  X,
+} from 'lucide-react';
+import {
   CategoriaCadastro,
+  HistoricoMovimentacao,
+  ItemCadastro,
+  NotificacaoSistema,
+  Pedido,
+  PerfilUsuario,
+  StatusPedido,
+  UsuarioSistema,
+} from './types/personaliza';
+import {
+  CADASTROS_INICIAIS,
+  HISTORICO_DEMO_INICIAL,
+  NOTIFICACOES_DEMO_INICIAIS,
+  PEDIDOS_DEMO_TESTE,
+  PERMISSOES_ADMIN,
+  PERMISSOES_ANALISE,
+  PERMISSOES_COMERCIAL,
+  PERMISSOES_OPERACIONAL,
+  SLOTS_INICIAIS_USUARIOS,
+} from './data/demoData';
+import { isFirebaseConfigured } from './lib/firebase';
+import {
+  autenticarComEmailSenha,
+  autenticarComGoogle,
+  buscarUsuarioAutorizado,
+  criarNotificacaoFirebase,
+  encerrarSessaoFirebase,
+  observarCadastrosAuxiliares,
+  observarMovimentacoes,
+  observarPedidos,
+  observarUsuarios,
+  registrarMovimentacaoFirebase,
+  salvarCadastroAuxiliar,
+  salvarPedidoFirebase,
+  salvarUsuarioAutorizado,
+} from './services/personalizaService';
+import { LoginScreen } from './components/LoginScreen';
+import { PedidosList } from './components/PedidosList';
+import { NovoPedidoForm } from './components/NovoPedidoForm';
+import { PedidoDetalhes } from './components/PedidoDetalhes';
+import { CadastrosPanel } from './components/CadastrosPanel';
+import { GerenciarAcessos } from './components/GerenciarAcessos';
+import { PainelOperacional } from './components/PainelOperacional';
+import { PainelVendas } from './components/PainelVendas';
+import { RelatoriosPanel } from './components/RelatoriosPanel';
+
+type TelaAtiva =
+  | 'pedidos'
+  | 'novo-pedido'
+  | 'detalhes'
+  | 'operacional'
+  | 'vendas'
+  | 'cadastros'
+  | 'relatorios'
+  | 'acessos';
+
+function garantirPermissoes(usuario: UsuarioSistema): UsuarioSistema {
+  if (usuario.permissoes && typeof usuario.permissoes.pedidos === 'boolean') {
+    return usuario;
+  }
+  const perfil = String(usuario.perfil || '').trim().toUpperCase();
+  const padrao =
+    perfil === 'ADMIN'
+      ? PERMISSOES_ADMIN
+      : perfil === 'OPERACIONAL'
+      ? PERMISSOES_OPERACIONAL
+      : perfil === 'ANALISE_TECNICA'
+      ? PERMISSOES_ANALISE
+      : PERMISSOES_COMERCIAL;
+
+  return {
+    ...usuario,
+    permissoes: { ...padrao },
+  };
+}
+
+export default function App() {
+  const [usuarioAtual, setUsuarioAtual] = useState<UsuarioSistema | null>(null);
+  const [modoDemo, setModoDemo] = useState(false);
+  const [erroAuth, setErroAuth] = useState<string | null>(null);
+  const [carregandoAuth, setCarregandoAuth] = useState(false);
+
+  const [tela, setTela] = useState<TelaAtiva>('pedidos');
+  const [menuAberto, setMenuAberto] = useState(false);
+  const [mostrarNotificacoes, setMostrarNotificacoes] = useState(false);
+
+  const [pedidos, setPedidos] = useState<Pedido[]>([]);
+  const [pedidoSelecionadoId, setPedidoSelecionadoId] = useState<string | null>(null);
+  const [historico, setHistorico] = useState<HistoricoMovimentacao[]>([]);
+  const [cadastros, setCadastros] =
+    useState<Record<CategoriaCadastro, ItemCadastro[]>>(CADASTROS_INICIAIS);
+  const [usuarios, setUsuarios] = useState<UsuarioSistema[]>(SLOTS_INICIAIS_USUARIOS);
+  const [notificacoes, setNotificacoes] = useState<NotificacaoSistema[]>([]);
+
+  // Sincronização em tempo real com Firebase quando conectado em produção
+  useEffect(() => {
+    if (!usuarioAtual || modoDemo || !isFirebaseConfigured) return;
+
+    const unsubPedidos = observarPedidos(setPedidos);
+    const unsubMov = observarMovimentacoes(setHistorico);
+    const unsubCad = observarCadastrosAuxiliares((mapa) => {
+      setCadastros((prev) => ({ ...prev, ...mapa }));
+    });
+    const unsubUsers = usuarioAtual.permissoes?.gerenciarUsuarios
+      ? observarUsuarios((lista) => {
+          if (lista.length > 0) setUsuarios(lista.map(garantirPermissoes));
+        })
+      : () => {};
+
+    return () => {
+      unsubPedidos();
+      unsubMov();
+      unsubCad();
+      unsubUsers();
+    };
+  }, [usuarioAtual, modoDemo]);
+
+  async function finalizarLoginFirebase(email: string) {
+    const autorizado = await buscarUsuarioAutorizado(email);
+    if (!autorizado) {
+      await encerrarSessaoFirebase();
+      setErroAuth(
+        `Acesso bloqueado: o e-mail ${email} não está autorizado entre as 5 contas cadastradas.`
+      );
+      return;
+    }
+    const usuarioSeguro = garantirPermissoes(autorizado);
+    setModoDemo(false);
+    setUsuarioAtual(usuarioSeguro);
+    setTela(usuarioSeguro.permissoes.pedidos ? 'pedidos' : 'vendas');
+  }
+
+  async function handleLoginGoogle() {
+    setErroAuth(null);
+    setCarregandoAuth(true);
+    try {
+      const email = await autenticarComGoogle();
+      await finalizarLoginFirebase(email);
+    } catch (err) {
+      setErroAuth(err instanceof Error ? err.message : 'Falha na autenticação.');
+    } finally {
+      setCarregandoAuth(false);
+    }
+  }
+
+  async function handleLoginEmailSenha(email: string, senha: string) {
+    setErroAuth(null);
+    setCarregandoAuth(true);
+    try {
+      const emailOk = await autenticarComEmailSenha(email, senha);
+      await finalizarLoginFirebase(emailOk);
+    } catch (err) {
+      setErroAuth(err instanceof Error ? err.message : 'E-mail ou senha inválidos.');
+    } finally {
+      setCarregandoAuth(false);
+    }
+  }
+
+  function handleEntrarModoDemo(perfil: PerfilUsuario) {
+    const perms =
+      perfil === 'ADMIN'
+        ? PERMISSOES_ADMIN
+        : perfil === 'OPERACIONAL'
+        ? PERMISSOES_OPERACIONAL
+        : perfil === 'ANALISE_TECNICA'
+        ? PERMISSOES_ANALISE
+        : PERMISSOES_COMERCIAL;
+
+    setModoDemo(true);
+    setPedidos(PEDIDOS_DEMO_TESTE);
+    setHistorico(HISTORICO_DEMO_INICIAL);
+    setNotificacoes(NOTIFICACOES_DEMO_INICIAIS);
+    setUsuarioAtual({
+      id: `demo-${perfil}`,
+      slotLabel: `Demonstração — ${perfil}`,
+      nome: `Usuário ${perfil} (TESTE)`,
+      email: `demo-${perfil.toLowerCase()}`,
+      perfil,
+      ativo: true,
+      permissoes: { ...perms },
+    });
+    setTela('pedidos');
+  }
+
+  async function handleSair() {
+    if (!modoDemo) await encerrarSessaoFirebase();
+    setUsuarioAtual(null);
+    setPedidoSelecionadoId(null);
+  }
+
+  async function handleSalvarPedido(novoPedido: Pedido, acaoDescricao: string) {
+    if (!usuarioAtual) return;
+    let idFinal = novoPedido.id;
+
+    if (!modoDemo && isFirebaseConfigured) {
+      idFinal = await salvarPedidoFirebase(novoPedido);
+      await registrarMovimentacaoFirebase({
+        pedidoId: idFinal,
+        numeroPedido: novoPedido.numero,
+        acao: acaoDescricao,
+        etapaAnterior: 'Novo',
+        novaEtapa: novoPedido.status,
+        usuarioNome: usuarioAtual.nome,
+        usuarioEmail: usuarioAtual.email,
+        dataHora: novoPedido.criadoEm,
+      });
+    } else {
+      const salvo = { ...novoPedido, id: idFinal };
+      setPedidos((prev) => [salvo, ...prev]);
+      setHistorico((prev) => [
+        {
+          id: `hist-${Date.now()}`,
+          pedidoId: idFinal,
+          numeroPedido: novoPedido.numero,
+          acao: acaoDescricao,
+          etapaAnterior: 'Novo',
+          novaEtapa: novoPedido.status,
+          usuarioNome: usuarioAtual.nome,
+          usuarioEmail: usuarioAtual.email,
+          dataHora: novoPedido.criadoEm,
+        },
+        ...prev,
+      ]);
+    }
+
+    setPedidoSelecionadoId(idFinal);
+    setTela('detalhes');
+  }
+
+  async function handleAvancarEtapa(params: {
+    pedido: Pedido;
+    novaEtapa: StatusPedido;
+    acao: string;
+    observacao?: string;
+    prazoValidado?: string;
+    quantidadeEntregueAgora?: number;
+  }) {
+    if (!usuarioAtual) return;
+    const agora = new Date().toISOString();
+    const { pedido, novaEtapa, acao, observacao, prazoValidado, quantidadeEntregueAgora } = params;
+
+    const etapasAtualizadas = pedido.etapas.map((e, i) =>
+      i === pedido.etapas.length - 1 && !e.conclusaoEm ? { ...e, conclusaoEm: agora } : e
+    );
+
+    etapasAtualizadas.push({
+      etapa: novaEtapa,
+      inicioEm: agora,
+      conclusaoEm: novaEtapa === 'Entregue' || novaEtapa === 'Cancelado' ? agora : undefined,
+      responsavelEmail: usuarioAtual.email,
+      responsavelNome: usuarioAtual.nome,
+      observacao,
+    });
+
+    const novasEntregas = [...pedido.entregas];
+    let qtdEntregueTotal = pedido.quantidadeTotalEntregue;
+
+    if (novaEtapa === 'Entregue' && quantidadeEntregueAgora) {
+      qtdEntregueTotal += quantidadeEntregueAgora;
+      novasEntregas.push({
+        id: `ent-${Date.now()}`,
+        dataEntrega: agora,
+        quantidadeEntregue: quantidadeEntregueAgora,
+        responsavelNome: usuarioAtual.nome,
+        observacao,
+      });
+    }
+
+    const pedidoAtualizado: Pedido = {
+      ...pedido,
+      status: novaEtapa,
+      prazoValidado: prazoValidado || pedido.prazoValidado,
+      motivoPendencia: novaEtapa === 'Pendente' ? observacao : pedido.motivoPendencia,
+      motivoCancelamento: novaEtapa === 'Cancelado' ? observacao : pedido.motivoCancelamento,
+      etapas: etapasAtualizadas,
+      entregas: novasEntregas,
+      quantidadeTotalEntregue: qtdEntregueTotal,
+      dataEntregaEfetiva: novaEtapa === 'Entregue' ? agora : pedido.dataEntregaEfetiva,
+      atualizadoEm: agora,
+    };
+
+    const mov: Omit<HistoricoMovimentacao, 'id'> = {
+      pedidoId: pedido.id,
+      numeroPedido: pedido.numero,
+      acao,
+      etapaAnterior: pedido.status,
+      novaEtapa,
+      usuarioNome: usuarioAtual.nome,
+      usuarioEmail: usuarioAtual.email,
+      dataHora: agora,
+      justificativa: observacao,
+    };
+
+    if (!modoDemo && isFirebaseConfigured) {
+      await salvarPedidoFirebase(pedidoAtualizado);
+      await registrarMovimentacaoFirebase(mov);
+      await criarNotificacaoFirebase({
+        titulo: `${pedido.numero} — ${novaEtapa}`,
+        mensagem: `${acao} por ${usuarioAtual.nome}.`,
+        tipo: novaEtapa === 'Entregue' ? 'sucesso' : 'info',
+        pedidoNumero: pedido.numero,
+        permissaoAlvo: 'pedidos',
+        lida: false,
+        dataHora: agora,
+      });
+    } else {
+      setPedidos((prev) => prev.map((p) => (p.id === pedido.id ? pedidoAtualizado : p)));
+      setHistorico((prev) => [{ ...mov, id: `hist-${Date.now()}` }, ...prev]);
+    }
+  }
+
+  async function handleAtualizarCadastro(
+    categoria: CategoriaCadastro,
+    itens: ItemCadastro[]
+  ) {
+    setCadastros((prev) => ({ ...prev, [categoria]: itens }));
+    if (!modoDemo && isFirebaseConfigured) {
+      await salvarCadastroAuxiliar(categoria, itens);
+    }
+  }
+
+  async function handleSalvarUsuario(usuario: UsuarioSistema) {
+    const seguro = garantirPermissoes(usuario);
+    setUsuarios((prev) => prev.map((u) => (u.id === seguro.id ? seguro : u)));
+    if (!modoDemo && isFirebaseConfigured && seguro.email) {
+      await salvarUsuarioAutorizado(seguro);
+    }
+  }
+
+  if (!usuarioAtual) {
+    return (
+      <LoginScreen
+        onLoginGoogle={handleLoginGoogle}
+        onLoginEmailSenha={handleLoginEmailSenha}
+        onEntrarModoDemo={handleEntrarModoDemo}
+        erroAuth={erroAuth}
+        carregando={carregandoAuth}
+      />
+    );
+  }
+
+  const perms = usuarioAtual.permissoes || PERMISSOES_ADMIN;
+  const pedidoSelecionado = pedidos.find((p) => p.id === pedidoSelecionadoId) || null;
+  const notifsVisiveis = notificacoes.filter(
+    (n) => perms[n.permissaoAlvo] || perms.gerenciarUsuarios
+  );
+  const naoLidas = notifsVisiveis.filter((n) => !n.lida).length;
+
+  const itensMenu: { id: TelaAtiva; label: string; icon: React.ReactNode; visivel: boolean }[] = [
+    { id: 'pedidos', label: 'Pedidos', icon: <ClipboardList className="w-4 h-4" />, visivel: perms.pedidos },
+    { id: 'novo-pedido', label: 'Novo pedido', icon: <PlusCircle className="w-4 h-4" />, visivel: perms.cadastrarPedido },
+    { id: 'operacional', label: 'Painel Operacional', icon: <BarChart
   HistoricoMovimentacao,
   ItemCadastro,
   NotificacaoSistema,
