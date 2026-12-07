@@ -897,7 +897,14 @@ export function NovoPedidoForm({
             <div>
               <span className="text-xs text-[#8D6E63] block">Total de itens</span>
               <span className="font-medium">
-                {itens.length} produto(s) • {quantidadeTotal} unidade(s)
+                {itens.length > 0
+                  ? itens
+                      .map(
+                        (it) =>
+                          `${it.produto || 'Produto não selecionado'} • ${it.quantidade} unidade(s)`
+                      )
+                      .join(', ')
+                  : `${quantidadeTotal} unidade(s)`}
               </span>
             </div>
           </div>
