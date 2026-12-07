@@ -33,6 +33,22 @@ import {
   UsuarioSistema,
 } from '../types/personaliza';
 
+function limparUndefined<T>(valor: T): T {
+  if (Array.isArray(valor)) {
+    return valor.map((item) => limparUndefined(item)) as unknown as T;
+  }
+  if (valor !== null && typeof valor === 'object') {
+    const limpo: Record<string, unknown> = {};
+    for (const [chave, val] of Object.entries(valor)) {
+      if (val !== undefined) {
+        limpo[chave] = limparUndefined(val);
+      }
+    }
+    return limpo as T;
+  }
+  return valor;
+}
+
 function obterPermissoesPorPerfil(perfil?: string): UsuarioSistema['permissoes'] {
   const normalizado = String(perfil || '').trim().toUpperCase();
   if (normalizado === 'ADMIN') return { ...PERMISSOES_ADMIN };
@@ -116,7 +132,7 @@ export async function salvarUsuarioAutorizado(usuario: UsuarioSistema): Promise<
   const chave = usuario.email.trim().toLowerCase();
   if (!chave) throw new Error('Informe um endereço Gmail válido.');
 
-  const usuarioSeguro = normalizarUsuario(usuario, chave);
+  const usuarioSeguro = limparUndefined(normalizarUsuario(usuario, chave));
   await setDoc(
     doc(db, 'usuarios', chave),
     {
@@ -147,18 +163,19 @@ export function observarPedidos(callback: (lista: Pedido[]) => void) {
 
 export async function salvarPedidoFirebase(pedido: Pedido): Promise<string> {
   if (!db) return pedido.id;
+  const dadosLimpos = limparUndefined(pedido);
 
   if (pedido.id && !pedido.id.startsWith('temp-')) {
     await setDoc(
       doc(db, 'pedidos', pedido.id),
-      { ...pedido, atualizadoEmServidor: serverTimestamp() },
+      { ...dadosLimpos, atualizadoEmServidor: serverTimestamp() },
       { merge: true }
     );
     return pedido.id;
   }
 
   const refDoc = await addDoc(collection(db, 'pedidos'), {
-    ...pedido,
+    ...dadosLimpos,
     criadoEmServidor: serverTimestamp(),
     atualizadoEmServidor: serverTimestamp(),
   });
@@ -172,7 +189,7 @@ export async function registrarMovimentacaoFirebase(
 ): Promise<void> {
   if (!db) return;
   await addDoc(collection(db, 'movimentacoes'), {
-    ...mov,
+    ...limparUndefined(mov),
     registradoEmServidor: serverTimestamp(),
   });
 }
@@ -201,7 +218,7 @@ export async function salvarCadastroAuxiliar(
 ): Promise<void> {
   if (!db) return;
   await setDoc(doc(db, 'cadastros', categoria), {
-    itens,
+    itens: limparUndefined(itens),
     atualizadoEm: serverTimestamp(),
   });
 }
@@ -233,7 +250,7 @@ export async function criarNotificacaoFirebase(
 ): Promise<void> {
   if (!db) return;
   await addDoc(collection(db, 'notificacoes'), {
-    ...notif,
+    ...limparUndefined(notif),
     criadoEmServidor: serverTimestamp(),
   });
 }
