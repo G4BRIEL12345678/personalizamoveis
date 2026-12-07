@@ -80,7 +80,7 @@ export const PERMISSOES_COMERCIAL: PermissoesUsuario = {
 export const SLOTS_INICIAIS_USUARIOS: UsuarioSistema[] = [
   {
     id: 'admin',
-    slotLabel: 'Administrador Principal',
+    slotLabel: 'Administrador',
     nome: 'Administrador',
     email: '',
     perfil: 'ADMIN',
@@ -89,8 +89,8 @@ export const SLOTS_INICIAIS_USUARIOS: UsuarioSistema[] = [
   },
   {
     id: 'login_1',
-    slotLabel: 'LOGIN 1 — Operacional',
-    nome: 'Operador 1 (vaga pendente)',
+    slotLabel: 'LOGIN 1 — Gestão 1',
+    nome: 'Gestão 1 (vaga pendente)',
     email: '',
     perfil: 'OPERACIONAL',
     ativo: true,
@@ -98,8 +98,8 @@ export const SLOTS_INICIAIS_USUARIOS: UsuarioSistema[] = [
   },
   {
     id: 'login_2',
-    slotLabel: 'LOGIN 2 — Operacional',
-    nome: 'Operador 2 (vaga pendente)',
+    slotLabel: 'LOGIN 2 — Gestão 2',
+    nome: 'Gestão 2 (vaga pendente)',
     email: '',
     perfil: 'OPERACIONAL',
     ativo: true,
@@ -107,8 +107,8 @@ export const SLOTS_INICIAIS_USUARIOS: UsuarioSistema[] = [
   },
   {
     id: 'login_3',
-    slotLabel: 'LOGIN 3 — Análise Técnica',
-    nome: 'Analista Técnico (vaga pendente)',
+    slotLabel: 'LOGIN 3 — Controle Operacional',
+    nome: 'Controle Operacional (vaga pendente)',
     email: '',
     perfil: 'ANALISE_TECNICA',
     ativo: true,
