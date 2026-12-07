@@ -24,6 +24,14 @@ const LISTA_PERMISSOES: { key: keyof PermissoesUsuario; label: string }[] = [
   { key: 'gerenciarUsuarios', label: 'Gerenciar Acessos' },
 ];
 
+function formatarSlotLabel(label: string) {
+  return label.replace(/operacional/gi, 'Gestão');
+}
+
+function formatarPerfil(perfil: string) {
+  return perfil === 'OPERACIONAL' ? 'GESTÃO' : perfil;
+}
+
 export function GerenciarAcessos({ usuarios, onSalvarUsuario }: GerenciarAcessosProps) {
   const [editando, setEditando] = useState<Record<string, UsuarioSistema>>(() => {
     const mapa: Record<string, UsuarioSistema> = {};
@@ -85,10 +93,10 @@ export function GerenciarAcessos({ usuarios, onSalvarUsuario }: GerenciarAcessos
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <span className="text-xs font-bold uppercase tracking-wider text-[#8D6E63]">
-                    {item.slotLabel}
+                    {formatarSlotLabel(item.slotLabel)}
                   </span>
                   <div className="text-sm font-semibold text-[#3E2723]">
-                    Perfil: {item.perfil}
+                    Perfil: {formatarPerfil(item.perfil)}
                   </div>
                 </div>
 
