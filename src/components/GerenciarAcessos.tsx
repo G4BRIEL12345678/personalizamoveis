@@ -24,34 +24,14 @@ const LISTA_PERMISSOES: { key: keyof PermissoesUsuario; label: string }[] = [
   { key: 'gerenciarUsuarios', label: 'Gerenciar Acessos' },
 ];
 
-function formatarPerfil(perfil: string) {
-  switch (String(perfil || '').trim().toUpperCase()) {
-    case 'ADMIN':
-      return 'Perfil Administrador';
-    case 'ANALISE_TECNICA':
-      return 'Perfil Controle Operacional';
-    case 'OPERACIONAL':
-      return 'Perfil Gestão';
-    case 'COMERCIAL':
-      return 'Perfil Comercial';
-    default:
-      return perfil;
-  }
+function formatarSlotLabel(label: string) {
+  return String(label || '').replace(/operacional/gi, 'GESTÃO');
 }
 
-function formatarSlotLabel(perfil: string, indiceGestao: number) {
-  switch (String(perfil || '').trim().toUpperCase()) {
-    case 'ADMIN':
-      return 'Administrador';
-    case 'ANALISE_TECNICA':
-      return 'Controle Operacional';
-    case 'OPERACIONAL':
-      return `Gestão ${indiceGestao}`;
-    case 'COMERCIAL':
-      return 'Comercial';
-    default:
-      return perfil;
-  }
+function formatarPerfil(perfil: string) {
+  return String(perfil || '').trim().toUpperCase() === 'OPERACIONAL'
+    ? 'GESTÃO'
+    : perfil;
 }
 
 export function GerenciarAcessos({ usuarios, onSalvarUsuario }: GerenciarAcessosProps) {
@@ -92,8 +72,6 @@ export function GerenciarAcessos({ usuarios, onSalvarUsuario }: GerenciarAcessos
     setTimeout(() => setSalvoId(null), 2000);
   }
 
-  let contadorGestao = 0;
-
   return (
     <div className="space-y-5 max-w-6xl">
       <div>
@@ -109,9 +87,6 @@ export function GerenciarAcessos({ usuarios, onSalvarUsuario }: GerenciarAcessos
       <div className="space-y-4">
         {usuarios.map((u) => {
           const item = editando[u.id] || u;
-          const ehGestao = String(item.perfil || '').trim().toUpperCase() === 'OPERACIONAL';
-          if (ehGestao) contadorGestao += 1;
-
           return (
             <div
               key={u.id}
@@ -120,10 +95,10 @@ export function GerenciarAcessos({ usuarios, onSalvarUsuario }: GerenciarAcessos
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <span className="text-xs font-bold uppercase tracking-wider text-[#8D6E63]">
-                    {formatarSlotLabel(item.perfil, contadorGestao)}
+                    {formatarSlotLabel(item.slotLabel)}
                   </span>
                   <div className="text-sm font-semibold text-[#3E2723]">
-                    {formatarPerfil(item.perfil)}
+                    Perfil: {formatarPerfil(item.perfil)}
                   </div>
                 </div>
 
