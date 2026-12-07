@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Pedido } from '../types/personaliza';
-import { formatarMoeda } from '../utils/metrics';
+import { formatarDataCurta, formatarMoeda } from '../utils/metrics';
 
 interface PainelVendasProps {
   pedidos: Pedido[];
@@ -186,6 +186,84 @@ export function PainelVendas({ pedidos }: PainelVendasProps) {
             </div>
           )}
         </div>
+      </div>
+
+      {/* Detalhamento dos pedidos e produtos comprados */}
+      <div className="bg-white rounded-xl border border-[#E5DDD5] overflow-hidden">
+        <div className="p-5 border-b border-[#EFE9E1] flex items-center justify-between">
+          <h2 className="text-sm font-bold text-[#3E2723]">
+            Pedidos vendidos no período ({vendasAtivas.length})
+          </h2>
+        </div>
+
+        {vendasAtivas.length === 0 ? (
+          <p className="p-5 text-xs text-[#8D6E63]">
+            Nenhum pedido vendido encontrado com os filtros selecionados.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm text-left">
+              <thead className="bg-[#FAF7F4] text-[#5D4037] border-b border-[#E5DDD5] text-xs uppercase">
+                <tr>
+                  <th className="py-3 px-4">Pedido</th>
+                  <th className="py-3 px-4">Cliente</th>
+                  <th className="py-3 px-4">O que está comprando</th>
+                  <th className="py-3 px-4">Vendedor / Canal</th>
+                  <th className="py-3 px-4">Situação</th>
+                  <th className="py-3 px-4 text-right">Valor</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EFE9E1]">
+                {vendasAtivas.map((p) => (
+                  <tr key={p.id} className="hover:bg-[#FCFBF9]">
+                    <td className="py-3 px-4 whitespace-nowrap">
+                      <div className="font-semibold text-[#3E2723] flex items-center gap-1.5">
+                        {p.numero}
+                        {p.modoTeste && (
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-purple-100 text-purple-800">
+                            TESTE
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-xs text-[#8D6E63]">
+                        {formatarDataCurta(p.dataVenda)}
+                      </div>
+                    </td>
+                    <td className="py-3 px-4 font-medium text-[#2C221E]">
+                      {p.cliente || 'Não informado'}
+                    </td>
+                    <td className="py-3 px-4">
+                      {p.itens && p.itens.length > 0 ? (
+                        <ul className="space-y-0.5 text-xs text-[#3E2723]">
+                          {p.itens.map((it) => (
+                            <li key={it.id} className="font-medium">
+                              {it.produto || 'Produto não informado'} •{' '}
+                              <span className="text-[#795548]">{it.quantidade} un.</span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <span className="text-xs text-[#8D6E63]">Sem itens detalhados</span>
+                      )}
+                    </td>
+                    <td className="py-3 px-4 text-xs text-[#5D4037]">
+                      <div>{p.vendedor || '—'}</div>
+                      <div className="text-[#8D6E63]">{p.canalVenda || '—'}</div>
+                    </td>
+                    <td className="py-3 px-4">
+                      <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-[#EFE9E1] text-[#4E342E]">
+                        {p.status}
+                      </span>
+                    </td>
+                    <td className="py-3 px-4 text-right font-semibold text-[#3E2723] whitespace-nowrap">
+                      {formatarMoeda(p.valorTotalVendido)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       <div className="p-3.5 rounded-xl bg-[#EFE9E1] text-xs text-[#5D4037]">
