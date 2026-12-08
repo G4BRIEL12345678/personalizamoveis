@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  LayoutDashboard,
   ClipboardList,
   PlusCircle,
   BarChart3,
@@ -50,6 +51,7 @@ import {
   salvarUsuarioAutorizado,
 } from './services/personalizaService';
 import { LoginScreen } from './components/LoginScreen';
+import { Dashboard } from './components/Dashboard';
 import { PedidosList } from './components/PedidosList';
 import { NovoPedidoForm } from './components/NovoPedidoForm';
 import { PedidoDetalhes } from './components/PedidoDetalhes';
@@ -60,6 +62,7 @@ import { PainelVendas } from './components/PainelVendas';
 import { RelatoriosPanel } from './components/RelatoriosPanel';
 
 type TelaAtiva =
+  | 'dashboard'
   | 'pedidos'
   | 'novo-pedido'
   | 'detalhes'
@@ -387,6 +390,12 @@ export default function App() {
   const naoLidas = notifsVisiveis.filter((n) => !n.lida).length;
 
   const itensMenu: { id: TelaAtiva; label: string; icon: React.ReactNode; visivel: boolean }[] = [
+    {
+      id: 'dashboard',
+      label: 'Dashboard',
+      icon: <LayoutDashboard className="w-4 h-4" />,
+      visivel: perms.pedidos || perms.indicadores || perms.painelVendas,
+    },
     { id: 'pedidos', label: 'Pedidos', icon: <ClipboardList className="w-4 h-4" />, visivel: perms.pedidos },
     { id: 'novo-pedido', label: 'Novo pedido', icon: <PlusCircle className="w-4 h-4" />, visivel: perms.cadastrarPedido },
     { id: 'operacional', label: 'Painel Operacional', icon: <BarChart3 className="w-4 h-4" />, visivel: perms.indicadores },
@@ -512,6 +521,16 @@ export default function App() {
         </header>
 
         <main className="flex-1 p-4 lg:p-8">
+          {tela === 'dashboard' && (
+            <Dashboard
+              pedidos={pedidos}
+              onSelecionarPedido={(p) => {
+                setPedidoSelecionadoId(p.id);
+                setTela('detalhes');
+              }}
+            />
+          )}
+
           {tela === 'pedidos' && (
             <PedidosList
               pedidos={pedidos}
