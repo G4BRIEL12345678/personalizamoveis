@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Plus, CheckCircle2, XCircle } from 'lucide-react';
+import { Plus, CheckCircle2, XCircle, Pencil, Check, X } from 'lucide-react';
 import { CategoriaCadastro, ItemCadastro } from '../types/personaliza';
 
 interface CadastrosPanelProps {
@@ -32,8 +32,19 @@ export function CadastrosPanel({
   const [email, setEmail] = useState('');
   const [salvando, setSalvando] = useState(false);
 
+  const [editandoId, setEditandoId] = useState<string | null>(null);
+  const [editNome, setEditNome] = useState('');
+  const [editTelefone, setEditTelefone] = useState('');
+  const [editEmail, setEditEmail] = useState('');
+  const [salvandoEdicao, setSalvandoEdicao] = useState(false);
+
   const configAba = ABAS_CADASTRO.find((a) => a.key === abaAtiva)!;
   const itens = cadastros[abaAtiva] || [];
+
+  function trocarAba(novaAba: CategoriaCadastro) {
+    setAbaAtiva(novaAba);
+    setEditandoId(null);
+  }
 
   async function handleAdicionar(e: React.FormEvent) {
     e.preventDefault();
@@ -53,6 +64,43 @@ export function CadastrosPanel({
       setEmail('');
     } finally {
       setSalvando(false);
+    }
+  }
+
+  function iniciarEdicao(item: ItemCadastro) {
+    setEditandoId(item.id);
+    setEditNome(item.nome || '');
+    setEditTelefone(item.telefone || '');
+    setEditEmail(item.email || '');
+  }
+
+  function cancelarEdicao() {
+    setEditandoId(null);
+    setEditNome('');
+    setEditTelefone('');
+    setEditEmail('');
+  }
+
+  async function handleSalvarEdicao(id: string) {
+    if (!editNome.trim() || !podeEditar) return;
+    setSalvandoEdicao(true);
+    try {
+      const atualizados = itens.map((it) => {
+        if (it.id !== id) return it;
+        const atualizado: ItemCadastro = {
+          ...it,
+          nome: editNome.trim(),
+        };
+        if (configAba.temContato) {
+          atualizado.telefone = editTelefone.trim() || undefined;
+          atualizado.email = editEmail.trim().toLowerCase() || undefined;
+        }
+        return atualizado;
+      });
+      await onAtualizarCategoria(abaAtiva, atualizados);
+      cancelarEdicao();
+    } finally {
+      setSalvandoEdicao(false);
     }
   }
 
@@ -79,7 +127,7 @@ export function CadastrosPanel({
           <button
             key={aba.key}
             type="button"
-            onClick={() => setAbaAtiva(aba.key)}
+            onClick={() => trocarAba(aba.key)}
             className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition ${
               abaAtiva === aba.key
                 ? 'bg-[#4E342E] text-white border-[#4E342E]'
@@ -161,7 +209,7 @@ export function CadastrosPanel({
                 {configAba.temContato && <th className="py-2.5 px-3">Telefone</th>}
                 {configAba.temContato && <th className="py-2.5 px-3">E-mail</th>}
                 <th className="py-2.5 px-3">Situação</th>
-                {podeEditar && <th className="py-2.5 px-3 text-right">Ação</th>}
+                {podeEditar && <th className="py-2.5 px-3 text-right">Ações</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-[#EFE9E1]">
@@ -172,39 +220,126 @@ export function CadastrosPanel({
                   </td>
                 </tr>
               ) : (
-                itens.map((it) => (
-                  <tr key={it.id} className="hover:bg-[#FCFBF9]">
-                    <td className="py-2.5 px-3 font-medium text-[#3E2723]">{it.nome}</td>
-                    {configAba.temContato && (
-                      <td className="py-2.5 px-3 text-[#5D4037]">{it.telefone || '—'}</td>
-                    )}
-                    {configAba.temContato && (
-                      <td className="py-2.5 px-3 text-[#5D4037]">{it.email || '—'}</td>
-                    )}
-                    <td className="py-2.5 px-3">
-                      {it.ativo ? (
-                        <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Ativo
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 text-xs font-medium text-stone-600 bg-stone-100 px-2 py-0.5 rounded-full">
-                          <XCircle className="w-3.5 h-3.5" /> Inativo
-                        </span>
-                      )}
-                    </td>
-                    {podeEditar && (
-                      <td className="py-2.5 px-3 text-right">
-                        <button
-                          type="button"
-                          onClick={() => handleAlternarStatus(it.id)}
-                          className="text-xs font-medium text-[#4E342E] hover:underline"
-                        >
-                          {it.ativo ? 'Inativar' : 'Reativar'}
-                        </button>
+                itens.map((it) => {
+                  const emEdicao = editandoId === it.id;
+
+                  return (
+                    <tr key={it.id} className="hover:bg-[#FCFBF9]">
+                      <td className="py-2.5 px-3 font-medium text-[#3E2723]">
+                        {emEdicao ? (
+                          <input
+                            type="text"
+                            value={editNome}
+                            onChange={(e) => setEditNome(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') handleSalvarEdicao(it.id);
+                              if (e.key === 'Escape') cancelarEdicao();
+                            }}
+                            autoFocus
+                            className="w-full rounded-lg border border-[#8D6E63] px-2.5 py-1.5 text-sm bg-white focus:outline-none focus:ring-1 focus:ring-[#4E342E]"
+                          />
+                        ) : (
+                          it.nome
+                        )}
                       </td>
-                    )}
-                  </tr>
-                ))
+
+                      {configAba.temContato && (
+                        <td className="py-2.5 px-3 text-[#5D4037]">
+                          {emEdicao ? (
+                            <input
+                              type="text"
+                              value={editTelefone}
+                              onChange={(e) => setEditTelefone(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') handleSalvarEdicao(it.id);
+                                if (e.key === 'Escape') cancelarEdicao();
+                              }}
+                              placeholder="(32) 99999-9999"
+                              className="w-full rounded-lg border border-[#D7CCC8] px-2.5 py-1.5 text-sm bg-white"
+                            />
+                          ) : (
+                            it.telefone || '—'
+                          )}
+                        </td>
+                      )}
+
+                      {configAba.temContato && (
+                        <td className="py-2.5 px-3 text-[#5D4037]">
+                          {emEdicao ? (
+                            <input
+                              type="email"
+                              value={editEmail}
+                              onChange={(e) => setEditEmail(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') handleSalvarEdicao(it.id);
+                                if (e.key === 'Escape') cancelarEdicao();
+                              }}
+                              placeholder="contato@empresa.com"
+                              className="w-full rounded-lg border border-[#D7CCC8] px-2.5 py-1.5 text-sm bg-white"
+                            />
+                          ) : (
+                            it.email || '—'
+                          )}
+                        </td>
+                      )}
+
+                      <td className="py-2.5 px-3">
+                        {it.ativo ? (
+                          <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
+                            <CheckCircle2 className="w-3.5 h-3.5" /> Ativo
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-xs font-medium text-stone-600 bg-stone-100 px-2 py-0.5 rounded-full">
+                            <XCircle className="w-3.5 h-3.5" /> Inativo
+                          </span>
+                        )}
+                      </td>
+
+                      {podeEditar && (
+                        <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                          {emEdicao ? (
+                            <div className="inline-flex items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={salvandoEdicao || !editNome.trim()}
+                                onClick={() => handleSalvarEdicao(it.id)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#4E342E] hover:bg-[#3E2723] text-white text-xs font-medium disabled:opacity-50"
+                              >
+                                <Check className="w-3.5 h-3.5" />
+                                {salvandoEdicao ? 'Salvando...' : 'Salvar'}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={salvandoEdicao}
+                                onClick={cancelarEdicao}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#D7CCC8] text-[#5D4037] hover:bg-[#FAF7F4] text-xs font-medium"
+                              >
+                                <X className="w-3.5 h-3.5" /> Cancelar
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="inline-flex items-center gap-3">
+                              <button
+                                type="button"
+                                onClick={() => iniciarEdicao(it)}
+                                className="inline-flex items-center gap-1 text-xs font-medium text-[#6D4C41] hover:text-[#3E2723] hover:underline"
+                              >
+                                <Pencil className="w-3.5 h-3.5" /> Editar
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleAlternarStatus(it.id)}
+                                className="text-xs font-medium text-[#4E342E] hover:underline"
+                              >
+                                {it.ativo ? 'Inativar' : 'Reativar'}
+                              </button>
+                            </div>
+                          )}
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
